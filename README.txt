@@ -3,7 +3,8 @@ Build It With AI — Episode 11 giveaway
 
 WHAT IT IS
 A single HTML file. Open index.html in any browser (double click — no internet,
-no account, nothing uploaded). Paste two exports from your point of sale:
+no account, nothing uploaded). Drop in (or paste) two exports from your
+point of sale — or press "Try the sample business" to see it on a fictional store:
 
   1. activity.csv — a year of rows: date, sku, item, type (SALE/RECEIVED), qty
   2. stock.csv — sku, item, on_hand, unit_cost, unit_price, pack_size,

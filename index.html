@@ -4,105 +4,326 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Reorder Alarm — what to reorder today, what cash is stranded</title>
+<meta name="description" content="Free, offline reorder alarm: two point-of-sale exports in, every item on the shelf gets a status — order today, this week, OK, quiet or dead — plus purchase orders by supplier.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M8 20h48l-5 36H13z' fill='%231f5fa8'/%3E%3Crect x='5' y='14' width='54' height='9' rx='3' fill='%23123f73'/%3E%3Crect x='20' y='30' width='24' height='10' rx='2' fill='%23ffffff'/%3E%3Ccircle cx='52' cy='12' r='9' fill='%23d32f2f'/%3E%3C/svg%3E">
+<!-- IDENTITY: "Stockroom Bins" — galvanized shelving, labelled storage bins with fill windows, steel rack uprights, alarm red. (11-27 identity rule, EP11) -->
 <style>
 :root{
-  --paper:#F7F5F0; --ink:#20242B; --chrome:#2A3440; --line:#D8D3C8;
-  --urgent:#A4312A; --warn:#B07A1E; --ok:#2F6B4F; --dead:#5B5E66; --accent:#1F4E5F;
-  --tile:#FFFFFF;
+  --bg:#e7eaee; --surface:#ffffff; --surface-2:#f1f3f6; --ink:#17202b; --mute:#4f5b69; --dim:#7d8896; --line:#cfd5dc; --line-2:#e3e7ec;
+  --steel:#9aa5b1; --steel-2:#c3cbd4; --steel-dk:#5d6875;
+  --bin:#1f5fa8; --bin-dk:#123f73; --bin-lt:#dce8f6; --bin-ink:#ffffff;
+  --today:#c62828; --today-bg:#fbe7e7; --week:#b85c0c; --week-bg:#fbeedf; --ok:#24774a; --ok-bg:#e2f2e8; --dead:#5f6773; --dead-bg:#e9ebee; --quiet:#6a568f; --quiet-bg:#ece7f4;
+  --shadow:0 1px 0 rgba(255,255,255,.7) inset,0 10px 24px -16px rgba(23,32,43,.45); --chip-ink:#ffffff;
+  --f:"Helvetica Neue",Helvetica,Arial,"Segoe UI",system-ui,sans-serif;
+  --m:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#0e1217; --surface:#161c23; --surface-2:#1d252e; --ink:#e6ebf0; --mute:#a3afbc; --dim:#6f7c8a; --line:#2a333e; --line-2:#222a33;
+  --steel:#4a5562; --steel-2:#36404b; --steel-dk:#8b97a4;
+  --bin:#4f97f0; --bin-dk:#2d6fc2; --bin-lt:#15283f; --bin-ink:#06182c;
+  --today:#ff6161; --today-bg:#351619; --week:#f19a48; --week-bg:#33220f; --ok:#4fcb85; --ok-bg:#11291c; --dead:#9aa3ae; --dead-bg:#242a31; --quiet:#b29ae0; --quiet-bg:#251e35;
+  --shadow:0 1px 0 rgba(255,255,255,.04) inset,0 12px 28px -14px rgba(0,0,0,.75); --chip-ink:#0e1217;}}
+:root[data-theme=dark]{
+  --bg:#0e1217; --surface:#161c23; --surface-2:#1d252e; --ink:#e6ebf0; --mute:#a3afbc; --dim:#6f7c8a; --line:#2a333e; --line-2:#222a33;
+  --steel:#4a5562; --steel-2:#36404b; --steel-dk:#8b97a4;
+  --bin:#4f97f0; --bin-dk:#2d6fc2; --bin-lt:#15283f; --bin-ink:#06182c;
+  --today:#ff6161; --today-bg:#351619; --week:#f19a48; --week-bg:#33220f; --ok:#4fcb85; --ok-bg:#11291c; --dead:#9aa3ae; --dead-bg:#242a31; --quiet:#b29ae0; --quiet-bg:#251e35;
+  --shadow:0 1px 0 rgba(255,255,255,.04) inset,0 12px 28px -14px rgba(0,0,0,.75); --chip-ink:#0e1217;}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-header{background:var(--chrome);color:#F2EFE8;padding:14px 22px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
-header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.2px}
-header .tag{opacity:.75;font-size:13px}
-#badge{display:none;background:#B07A1E;color:#fff;font-size:11px;font-weight:700;letter-spacing:.6px;padding:3px 8px;border-radius:3px}
-main{max-width:1180px;margin:0 auto;padding:18px 22px 60px}
-.inrow{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.inbox{background:var(--tile);border:1px solid var(--line);border-radius:6px;padding:10px}
-.inbox label{font-weight:700;font-size:13px;display:block;margin-bottom:6px}
-.inbox textarea{width:100%;height:110px;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:4px;padding:6px;resize:vertical;background:#FDFCFA;color:var(--ink)}
-.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
-button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:9px 16px;font-weight:700;font-size:14px;cursor:pointer}
-button.ghost{background:#fff;color:var(--accent);border:1.5px solid var(--accent)}
-.set{display:flex;align-items:center;gap:6px;background:var(--tile);border:1px solid var(--line);border-radius:5px;padding:5px 9px;font-size:13px}
-.set input{width:58px;font:inherit;border:1px solid var(--line);border-radius:3px;padding:3px 5px;text-align:right}
-#tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
-.tile{background:var(--tile);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
-.tile .k{font-size:12px;font-weight:700;letter-spacing:.5px;color:#6A6E76;text-transform:uppercase}
-.tile .v{font-size:30px;font-weight:800;margin-top:6px;max-width:100%;overflow-wrap:anywhere}
-.tile .s{font-size:12.5px;color:#6A6E76;margin-top:4px}
-.tile.urgent .v{color:var(--urgent)} .tile.warn .v{color:var(--warn)} .tile.dead .v{color:var(--dead)} .tile.risk .v{color:var(--accent)}
-h2{font-size:16px;margin:26px 0 8px}
-table{width:100%;border-collapse:collapse;background:var(--tile);border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:13.5px}
-th{background:#EEEAE1;text-align:left;padding:7px 10px;font-size:12px;letter-spacing:.4px;text-transform:uppercase;color:#555A62}
-td{padding:7px 10px;border-top:1px solid #EFECE5;vertical-align:top}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.chip{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.4px;padding:2px 8px;border-radius:10px;color:#fff;white-space:nowrap}
-.chip.today{background:var(--urgent)} .chip.week{background:var(--warn)} .chip.ok{background:var(--ok)}
-.chip.dead{background:var(--dead)} .chip.quiet{background:#7A6A8C}
-.po{background:var(--tile);border:1px solid var(--line);border-radius:6px;padding:12px 16px;margin-bottom:12px}
-.po h3{margin:0 0 6px;font-size:14.5px}
-.po table{border:0}
-#recon{margin-top:26px;padding:12px 16px;border-radius:6px;font-weight:700}
-#recon.good{background:#E7F0E9;border:1px solid #BFD8C6;color:#245239}
-#recon.bad{background:#F6E4E2;border:1px solid #E0B4AF;color:#7E241D}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--f);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+@media(min-width:760px){.wrap{padding:0 28px}}
+/* rack band: galvanized steel with slotted uprights */
+.rack{background:linear-gradient(180deg,#2a3542,#1d2631);color:#e9eef3;position:relative}
+.rack:after{content:"";position:absolute;left:0;right:0;bottom:0;height:14px;
+  background:repeating-linear-gradient(90deg,transparent 0 18px,rgba(0,0,0,.45) 18px 22px,transparent 22px 28px),linear-gradient(180deg,#c9d1da,#8f9aa6);border-top:1px solid #e6ebf0}
+.nav{display:flex;align-items:center;gap:12px;height:58px}
+.logo{width:32px;height:32px;flex:none;position:relative}
+.logo b{position:absolute;left:3px;right:3px;bottom:2px;top:9px;background:#1f5fa8;clip-path:polygon(0 0,100% 0,90% 100%,10% 100%);border-radius:2px}
+.logo i{position:absolute;left:0;right:0;top:5px;height:6px;background:#123f73;border-radius:2px}
+.logo s{position:absolute;right:-2px;top:-2px;width:11px;height:11px;border-radius:50%;background:#e53935;box-shadow:0 0 0 2px #1d2631}
+.nav strong{font-weight:800;letter-spacing:.01em;font-size:16px;white-space:nowrap}
+.pill{font:700 11.5px var(--f);letter-spacing:.06em;text-transform:uppercase;color:#bfe3c9;border:1px solid rgba(191,227,201,.35);border-radius:4px;padding:4px 8px;white-space:nowrap}
+.sp{flex:1}
+.nav a{color:#b9c4cf;text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap}
+.nav a:hover{color:#fff}
+.tbtn{appearance:none;border:1px solid rgba(233,238,243,.3);background:transparent;color:#e9eef3;border-radius:6px;padding:6px 10px;font:700 14px var(--f);cursor:pointer}
+@media(max-width:640px){.hide-s{display:none}}
+.herogrid{display:grid;gap:26px;align-items:end;padding:22px 0 44px}
+@media(min-width:960px){.herogrid{grid-template-columns:1fr 1.05fr}}
+.eyebrow{font:800 12px var(--f);letter-spacing:.14em;text-transform:uppercase;color:#8fc0f5}
+h1{font-size:clamp(30px,4.6vw,48px);line-height:1.03;letter-spacing:-.03em;margin:10px 0 12px;font-weight:850}
+h1 em{font-style:normal;color:#ff8a80}
+.sub{color:#c3ccd6;font-size:16.5px;max-width:56ch;margin:0}
+#badge{display:none;margin-top:12px;background:#b85c0c;color:#fff;font-size:11px;font-weight:800;letter-spacing:.08em;padding:4px 9px;border-radius:3px}
+/* the shelf (signature) */
+.shelf{position:relative;padding:18px 14px 0;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,0));border-radius:6px}
+.shelf .plank{height:12px;margin:0 -14px;background:linear-gradient(180deg,#d6dde5,#9aa6b2);border-radius:2px;box-shadow:0 6px 10px -4px rgba(0,0,0,.6)}
+.shelf .uprights{position:absolute;top:0;bottom:-6px;width:10px;background:repeating-linear-gradient(180deg,#9aa6b2 0 10px,#55606d 10px 14px);border-radius:2px}
+.shelf .u1{left:-6px}.shelf .u2{right:-6px}
+.shelf .cap{display:flex;justify-content:space-between;font:800 11px var(--f);letter-spacing:.12em;text-transform:uppercase;color:#9fb0c2;margin:0 2px 10px}
+.binrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;min-height:150px}
+@media(max-width:560px){.binrow{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.binrow .ph{grid-column:1/-1;align-self:center;text-align:center;color:#9fb0c2;font-size:14px;padding:40px 0}
+.bin{position:relative;--c:var(--bin);--fill:0}
+.bin .lip{height:9px;background:color-mix(in srgb,var(--c) 70%,#000);border-radius:3px 3px 0 0}
+.bin .front{position:relative;height:118px;background:var(--c);clip-path:polygon(0 0,100% 0,93% 100%,7% 100%);padding:8px 8px 0;display:flex;flex-direction:column;align-items:center}
+.bin .card{background:#fff;color:#17202b;border-radius:2px;width:100%;padding:3px 4px;text-align:center;font:700 10.5px/1.15 var(--f);min-height:30px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.bin .card small{font:600 9px var(--m);color:#5d6875;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bin .card span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bin .win{position:relative;margin-top:7px;width:68%;flex:1;margin-bottom:12px;background:rgba(0,0,0,.35);border-radius:3px;overflow:hidden;box-shadow:inset 0 2px 4px rgba(0,0,0,.4)}
+.bin .win i{position:absolute;left:0;right:0;bottom:0;height:calc(var(--fill)*100%);background:linear-gradient(180deg,#ffd2cc,#ff7f73);transition:height .6s ease}
+.bin .win b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:800 11.5px var(--m);color:#fff;background:rgba(10,16,24,.78);padding:2px 6px;border-radius:3px;white-space:nowrap}
+/* intake */
+.deck{margin-top:-18px;position:relative;display:grid;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
+.slots{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){.slots{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.slot{padding:14px}
+.slot .hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.slot .hd .no{flex:none;width:30px;height:30px;border-radius:5px;background:var(--bin);color:var(--bin-ink);display:grid;place-items:center;font:800 14px var(--f)}
+.slot .hd h3{margin:0;font-size:15.5px;font-weight:800}
+.slot .hd span{color:var(--mute);font-size:13px}
+.drop{position:relative;display:flex;gap:14px;align-items:center;padding:14px;border:2px dashed color-mix(in srgb,var(--bin) 45%,var(--line));border-radius:8px;background:var(--surface-2);cursor:pointer;transition:background .12s,border-color .12s}
+.drop:hover,.drop.over{background:var(--bin-lt);border-color:var(--bin)}
+.drop.loaded{border-style:solid;border-color:color-mix(in srgb,var(--ok) 55%,var(--line))}
+.drop .bi{flex:none;width:46px;height:40px;position:relative}
+.drop .bi b{position:absolute;left:4px;right:4px;bottom:0;top:8px;background:var(--bin);clip-path:polygon(0 0,100% 0,90% 100%,10% 100%)}
+.drop .bi i{position:absolute;left:0;right:0;top:3px;height:7px;background:var(--bin-dk);border-radius:2px}
+.drop strong{display:block;font-size:14.5px}
+.drop .hint{color:var(--mute);font-size:13px}
+.drop .cols{font:11.5px var(--m);color:var(--dim);margin-top:3px;overflow-wrap:anywhere}
+.drop .state{font-weight:800;font-size:13px;color:var(--ok);margin-top:3px}
+.drop .state:empty{display:none}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.drop:focus-within{outline:3px solid color-mix(in srgb,var(--bin) 45%,transparent);outline-offset:2px}
+details.paste{margin-top:8px}
+details.paste summary{cursor:pointer;color:var(--bin);font-weight:700;font-size:13px;list-style:none}
+details.paste summary::-webkit-details-marker{display:none}
+details.paste summary:before{content:"+ "}
+details.paste[open] summary:before{content:"− "}
+details.paste textarea{margin-top:8px;width:100%;height:110px;font:12px/1.35 var(--m);border:1px solid var(--line);border-radius:6px;padding:8px;resize:vertical;background:var(--surface-2);color:var(--ink)}
+.controls{padding:12px 14px;display:grid;gap:12px}
+.dials{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:820px){.dials{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.dial{display:flex;flex-direction:column;gap:4px;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);position:relative}
+.dial:before{content:"";position:absolute;left:-1px;top:-1px;bottom:-1px;width:4px;background:var(--steel);border-radius:6px 0 0 6px}
+.dial label{font:800 11px var(--f);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.dial .in{display:flex;align-items:baseline;gap:6px;font-size:13px;color:var(--mute)}
+.dial input{width:74px;font:800 16px var(--f);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:4px 6px;text-align:right}
+.dial input:focus{outline:2px solid var(--bin);outline-offset:1px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{appearance:none;border:0;border-radius:6px;padding:11px 16px;font:800 14px var(--f);cursor:pointer;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);transition:transform .08s,background .12s}
+.btn:hover{border-color:var(--steel-dk)}
+.btn.primary{background:var(--today);border-color:var(--today);color:#fff;box-shadow:0 8px 18px -10px var(--today)}
+.btn.bin{background:var(--bin);border-color:var(--bin);color:var(--bin-ink)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.note{color:var(--mute);font-size:13px}
+#msg{display:none;padding:10px 14px;border-radius:6px;background:var(--week-bg);color:var(--week);font-weight:700;font-size:14px;border:1px solid color-mix(in srgb,var(--week) 35%,transparent)}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid var(--line)}
+@media(min-width:820px){.checks{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.checks div{padding:10px 12px;font-size:12.5px;color:var(--mute);border-right:1px solid var(--line-2)}
+.checks div:last-child{border-right:0}
+.checks b{display:inline-block;font:800 10.5px var(--f);letter-spacing:.06em;text-transform:uppercase;color:var(--chip-ink);padding:2px 6px;border-radius:3px;margin-bottom:4px}
+/* results */
+#empty-hint{margin-top:22px;padding:44px 18px;text-align:center;color:var(--mute);background:var(--surface);border:2px dashed var(--line);border-radius:8px}
+#empty-hint b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.verdict{display:flex;gap:14px;align-items:center;padding:14px 18px;border-radius:8px;margin:24px 0 14px;border:1px solid}
+.verdict .ic{flex:none;width:40px;height:40px;border-radius:6px;display:grid;place-items:center;color:#fff;font:900 20px var(--f)}
+.verdict h2{margin:0;font-size:18px;font-weight:850;letter-spacing:-.01em}
+.verdict p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.verdict.bad{background:var(--today-bg);border-color:color-mix(in srgb,var(--today) 35%,transparent)} .verdict.bad .ic{background:var(--today)} .verdict.bad h2{color:var(--today)}
+.verdict.warn{background:var(--week-bg);border-color:color-mix(in srgb,var(--week) 35%,transparent)} .verdict.warn .ic{background:var(--week)} .verdict.warn h2{color:var(--week)}
+.verdict.good{background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 35%,transparent)} .verdict.good .ic{background:var(--ok)} .verdict.good h2{color:var(--ok)}
+#tiles{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:900px){#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px 14px 20px;box-shadow:var(--shadow);position:relative;min-width:0;overflow:hidden}
+.tile:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c,var(--bin))}
+.tile .k{font:800 11.5px var(--f);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.tile .v{font-size:clamp(24px,3vw,32px);font-weight:850;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:var(--c,var(--ink))}
+.tile .s{font-size:12.5px;color:var(--mute);margin-top:2px}
+.tile.urgent{--c:var(--today)} .tile.warn{--c:var(--week)} .tile.dead{--c:var(--dead)} .tile.risk{--c:var(--bin)}
+.sec{margin:30px 0 10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sec h2{margin:0;font-size:19px;font-weight:850;letter-spacing:-.015em}
+.sec .n{font:800 12px var(--f);color:var(--bin);background:var(--bin-lt);border-radius:4px;padding:2px 8px}
+.sec .why2{color:var(--mute);font-size:13px;margin-left:auto}
+@media(max-width:640px){.sec .why2{margin-left:0;width:100%}}
+/* stockroom wall */
+.wall{padding:14px 14px 4px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
+.wall .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--mute);margin-bottom:12px}
+.wall .legend s{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-2px}
+.wallgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px 8px}
+.wallgrid .bin .front{height:88px}
+.wallgrid .bin .win{margin-bottom:10px}
+.wallgrid .bin.st-dead .front,.wallgrid .bin.st-quiet .front{opacity:.85}
+.wallgrid .bin.st-dead .win i,.wallgrid .bin.st-quiet .win i{background:repeating-linear-gradient(135deg,#c4c9cf 0 5px,#a9b0b8 5px 10px)}
+.wallgrid .bin.st-ok .win i{background:linear-gradient(180deg,#c9f0d6,#5fc989)}
+.wallgrid .bin.st-week .win i{background:linear-gradient(180deg,#ffe0c2,#f39a4a)}
+.wallgrid .rail{grid-column:1/-1;height:8px;background:linear-gradient(180deg,var(--steel-2),var(--steel));border-radius:2px;margin:-4px 0 4px}
+@media(max-width:560px){.wallgrid{grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px 6px}.wallgrid .bin .front{height:78px;padding:6px 6px 0}.wallgrid .bin .card{font-size:9.5px;min-height:26px}.wallgrid .bin .win b{font-size:10px}}
+.st-today{--c:var(--today)} .st-week{--c:var(--week)} .st-ok{--c:var(--ok)} .st-dead{--c:var(--dead)} .st-quiet{--c:var(--quiet)}
+/* tables */
+.tbl{background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{background:var(--surface-2);text-align:left;padding:9px 12px;font:800 11px var(--f);letter-spacing:.07em;text-transform:uppercase;color:var(--dim);white-space:nowrap;border-bottom:1px solid var(--line)}
+td{padding:9px 12px;border-top:1px solid var(--line-2);vertical-align:top}
+tbody tr:first-child td{border-top:0}
+tbody tr:hover td{background:var(--surface-2)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{display:inline-block;font:800 10.5px var(--f);letter-spacing:.06em;padding:3px 8px;border-radius:3px;color:var(--chip-ink);white-space:nowrap}
+.chip.today{background:var(--today)} .chip.week{background:var(--week)} .chip.ok{background:var(--ok)} .chip.dead{background:var(--dead)} .chip.quiet{background:var(--quiet)}
+.muted{color:var(--mute)}
+#polist{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){#polist{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.po{background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
+.po h3{margin:0;padding:10px 14px;font-size:14.5px;font-weight:800;background:var(--bin);color:var(--bin-ink);display:flex;justify-content:space-between;gap:10px}
+.po .tblin{overflow-x:auto}
+.po table td{border-top:1px solid var(--line-2)}
+.po table tr:first-child td{border-top:0}
+#recon{margin-top:24px;padding:13px 16px;border-radius:8px;font-weight:800;font-size:14px}
+#recon.good{background:var(--ok-bg);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);color:var(--ok)}
+#recon.bad{background:var(--today-bg);border:1px solid color-mix(in srgb,var(--today) 35%,transparent);color:var(--today)}
 #refused td{font-size:12.5px}
-.muted{color:#6A6E76}
-#empty-hint{color:#6A6E76;padding:40px 0;text-align:center}
-footer{max-width:1180px;margin:0 auto;padding:0 22px 40px;font-size:12px;color:#8A8E96}
-@media (max-width:860px){ .inrow{grid-template-columns:1fr} #tiles{grid-template-columns:1fr 1fr} }
+#refused td.muted{font-family:var(--m);font-size:11.5px;overflow-wrap:anywhere}
+.audit{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
+.audit span{font:800 12px var(--f);padding:5px 10px;border-radius:4px}
+.audit span.ok{background:var(--ok-bg);color:var(--ok)} .audit span.up{background:var(--today-bg);color:var(--today)}
+.grid2{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){.grid2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+footer{color:var(--dim);font-size:13px;padding:32px 0 52px;margin-top:40px;border-top:1px solid var(--line);display:grid;gap:6px}
+footer a{color:var(--mute)}
+.fade{animation:fade .35s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{.rack .nav,.deck,footer a,#empty-hint{display:none!important}.rack{background:#fff;color:#000}.rack:after{display:none}.sub{color:#333}.shelf{display:none} body{background:#fff;color:#000}.card,.tile,.tbl,.po,.wall{box-shadow:none}}
 </style>
 </head>
 <body>
-<header>
-  <h1>The Reorder Alarm</h1>
-  <span class="tag">what to reorder today · what's about to stock out · what cash is stranded</span>
-  <span id="badge">SAMPLE DATA — FICTIONAL BUSINESS</span>
+<header class="rack">
+  <div class="wrap">
+    <nav class="nav">
+      <span class="logo" aria-hidden="true"><i></i><b></b><s></s></span>
+      <strong>The Reorder Alarm</strong><span class="pill hide-s">● runs offline · files stay on your computer</span>
+      <span class="sp"></span>
+      <a class="hide-s" href="https://jonathangeorgegatz.github.io/tools/" target="_blank" rel="noopener">More free tools</a>
+      <button class="tbtn" id="theme" aria-label="Toggle dark mode">◐</button>
+    </nav>
+    <div class="herogrid">
+      <div>
+        <div class="eyebrow">Build It With AI · Episode 11 · free tool</div>
+        <h1>Know which bins run empty <em>before the shelf does.</em></h1>
+        <p class="sub">Two exports from your point of sale — a year of sales &amp; deliveries, and today's counts. Every item gets a status: order today, this week, OK, quiet or dead — with a purchase order per supplier and the cash sitting in dead stock. Nothing is uploaded anywhere.</p>
+        <span id="badge">SAMPLE DATA — FICTIONAL BUSINESS</span>
+      </div>
+      <div class="shelf" aria-label="Order-today shelf">
+        <span class="uprights u1" aria-hidden="true"></span><span class="uprights u2" aria-hidden="true"></span>
+        <div class="cap"><span>Order-today shelf</span><span id="shelfcap">waiting for your files</span></div>
+        <div class="binrow" id="shelfrow"><div class="ph">The bins fill in when you run the alarm.</div></div>
+        <div class="plank" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
 </header>
-<main>
-  <div class="inrow">
-    <div class="inbox">
-      <label for="act">1 · Activity export (12 months of sales &amp; deliveries) — columns: date, sku, item, type, qty</label>
-      <textarea id="act" spellcheck="false" placeholder="date,sku,item,type,qty&#10;2026-01-15,LH-0117,Claw Hammer,SALE,3&#10;2026-01-18,LH-0117,Claw Hammer,RECEIVED,24"></textarea>
+
+<main class="wrap">
+  <div class="deck">
+    <div class="slots">
+      <div class="card slot">
+        <div class="hd"><span class="no">1</span><div><h3>Activity export</h3><span>12 months of sales &amp; deliveries</span></div></div>
+        <label class="drop" id="dropact"><input type="file" id="fact" accept=".csv,text/csv,text/plain" aria-label="Choose your activity CSV">
+          <span class="bi" aria-hidden="true"><i></i><b></b></span>
+          <span><strong>Drop the activity CSV here</strong><span class="hint">or click to choose</span>
+          <div class="cols">date, sku, item, type, qty</div><div class="state" id="stateact"></div></span></label>
+        <details class="paste" id="pasteact"><summary>or paste it</summary>
+          <label for="act" class="note">Activity CSV — columns: date, sku, item, type, qty</label>
+          <textarea id="act" spellcheck="false" placeholder="date,sku,item,type,qty&#10;2026-01-15,LH-0117,Claw Hammer,SALE,3&#10;2026-01-18,LH-0117,Claw Hammer,RECEIVED,24"></textarea></details>
+      </div>
+      <div class="card slot">
+        <div class="hd"><span class="no">2</span><div><h3>Stock file</h3><span>today's counts, costs and suppliers</span></div></div>
+        <label class="drop" id="dropstk"><input type="file" id="fstk" accept=".csv,text/csv,text/plain" aria-label="Choose your stock CSV">
+          <span class="bi" aria-hidden="true"><i></i><b></b></span>
+          <span><strong>Drop the stock CSV here</strong><span class="hint">or click to choose</span>
+          <div class="cols">sku, item, on_hand, unit_cost, unit_price, pack_size, supplier, lead_time_days</div><div class="state" id="statestk"></div></span></label>
+        <details class="paste" id="pastestk"><summary>or paste it</summary>
+          <label for="stk" class="note">Stock CSV — columns: sku, item, on_hand, unit_cost, unit_price, pack_size, supplier, lead_time_days</label>
+          <textarea id="stk" spellcheck="false" placeholder="sku,item,on_hand,unit_cost,unit_price,pack_size,supplier,lead_time_days&#10;LH-0117,Claw Hammer,30,11.40,22.99,6,Northbank Distribution,5"></textarea></details>
+      </div>
     </div>
-    <div class="inbox">
-      <label for="stk">2 · Stock file (current counts) — columns: sku, item, on_hand, unit_cost, unit_price, pack_size, supplier, lead_time_days</label>
-      <textarea id="stk" spellcheck="false" placeholder="sku,item,on_hand,unit_cost,unit_price,pack_size,supplier,lead_time_days&#10;LH-0117,Claw Hammer,30,11.40,22.99,6,Northbank Distribution,5"></textarea>
+    <div class="card controls">
+      <div class="dials">
+        <div class="dial"><label for="s_window">Velocity window</label><div class="in"><input id="s_window" type="number" min="7" max="365" value="90"> days</div></div>
+        <div class="dial"><label for="s_safety">Safety stock</label><div class="in"><input id="s_safety" type="number" min="0" max="60" value="7"> days</div></div>
+        <div class="dial"><label for="s_dead">Dead after</label><div class="in"><input id="s_dead" type="number" min="30" max="730" value="180"> days</div></div>
+        <div class="dial"><label for="s_cover">Order up to</label><div class="in"><input id="s_cover" type="number" min="0" max="120" value="14"> extra days</div></div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="sample">Try the sample business</button>
+        <button class="btn bin" id="run">Run the alarm</button>
+        <span class="note">Lantern Hardware Supply · fictional</span>
+        <span class="sp"></span>
+        <button class="btn" id="csv" disabled>Findings CSV</button>
+        <button class="btn" id="print" disabled>Print / PDF</button>
+      </div>
+      <div id="msg" role="alert"></div>
+    </div>
+    <div class="card checks" aria-label="What it checks">
+      <div><b style="background:var(--today)">Order today</b><br>at or under the reorder point</div>
+      <div><b style="background:var(--week)">This week</b><br>within 7 days of it</div>
+      <div><b style="background:var(--ok)">OK</b><br>covered past a week</div>
+      <div><b style="background:var(--quiet)">Quiet</b><br>no sales in the window</div>
+      <div><b style="background:var(--dead)">Dead</b><br>no sale in the dead window</div>
     </div>
   </div>
-  <div class="controls">
-    <button id="run">Run the alarm</button>
-    <button id="sample" class="ghost">Load sample data</button>
-    <span class="set">Velocity window <input id="s_window" type="number" min="7" max="365" value="90"> days</span>
-    <span class="set">Safety stock <input id="s_safety" type="number" min="0" max="60" value="7"> days</span>
-    <span class="set">Dead after <input id="s_dead" type="number" min="30" max="730" value="180"> days</span>
-    <span class="set">Order up to <input id="s_cover" type="number" min="0" max="120" value="14"> extra days</span>
-  </div>
+
+  <div id="empty-hint"><b>The stockroom is dark</b>Drop in your two exports (or press “Try the sample business”), then run the alarm.</div>
+
   <div id="results" style="display:none">
-    <div id="tiles">
+    <div class="verdict fade" id="verdict" role="status"><div class="ic" id="v_ic">!</div><div><h2 id="v_h"></h2><p id="v_p"></p></div></div>
+    <div id="tiles" class="fade">
       <div class="tile urgent"><div class="k">Order today</div><div class="v" id="t_today">—</div><div class="s" id="t_today_s"></div></div>
       <div class="tile risk"><div class="k">Revenue at risk</div><div class="v" id="t_risk">—</div><div class="s" id="t_risk_s"></div></div>
       <div class="tile dead"><div class="k">Dead stock cash</div><div class="v" id="t_dead">—</div><div class="s" id="t_dead_s"></div></div>
       <div class="tile warn"><div class="k">Order this week</div><div class="v" id="t_week">—</div><div class="s" id="t_week_s"></div></div>
     </div>
-    <h2>The board</h2>
-    <table id="board"><thead><tr>
+
+    <div class="sec"><h2>The stockroom</h2><span class="n" id="n_wall"></span><span class="why2">every item as a bin · the window shows days of cover against lead time + safety + order-up-to</span></div>
+    <div class="wall fade">
+      <div class="legend"><span><s style="background:var(--today)"></s>order today</span><span><s style="background:var(--week)"></s>this week</span><span><s style="background:var(--ok)"></s>OK</span><span><s style="background:var(--quiet)"></s>quiet</span><span><s style="background:var(--dead)"></s>dead</span></div>
+      <div class="wallgrid" id="wall"></div>
+    </div>
+
+    <div class="sec"><h2>The board</h2><span class="n" id="n_board"></span><span class="why2">sold/day counts only days the item was actually in stock</span></div>
+    <div class="tbl fade"><table id="board"><thead><tr>
       <th>Status</th><th>Item</th><th class="num">On hand</th><th class="num">Sold/day</th>
       <th class="num">Days of cover</th><th class="num">Reorder point</th><th class="num">Order</th><th class="num">Cash tied</th>
-    </tr></thead><tbody></tbody></table>
-    <h2>Purchase orders, grouped by supplier</h2>
+    </tr></thead><tbody></tbody></table></div>
+
+    <div class="sec"><h2>Purchase orders, grouped by supplier</h2><span class="n" id="n_po"></span><span class="why2">rounded up to each supplier's pack size</span></div>
     <div id="polist"></div>
-    <h2>Dead &amp; quiet stock</h2>
-    <table id="deadtbl"><thead><tr>
+
+    <div class="sec"><h2>Dead &amp; quiet stock</h2><span class="n" id="n_dead"></span></div>
+    <div class="tbl fade"><table id="deadtbl"><thead><tr>
       <th>Status</th><th>Item</th><th class="num">On hand</th><th class="num">Last sale</th><th class="num">Cash tied</th>
-    </tr></thead><tbody></tbody></table>
-    <h2>Rows this tool refused to use</h2>
-    <table id="refused"><thead><tr><th>File</th><th class="num">Line</th><th>Why</th><th>Row</th></tr></thead><tbody></tbody></table>
+    </tr></thead><tbody></tbody></table></div>
+
+    <div class="grid2">
+      <div><div class="sec"><h2>Rows this tool refused to use</h2><span class="n" id="n_ref"></span></div>
+        <div class="tbl fade"><table id="refused"><thead><tr><th>File</th><th class="num">Line</th><th>Why</th><th>Row</th></tr></thead><tbody></tbody></table></div></div>
+      <div><div class="sec"><h2>Self-audit</h2><span class="n">every run</span></div>
+        <div class="card audit fade" id="selfaudit"></div></div>
+    </div>
     <div id="recon"></div>
   </div>
-  <div id="empty-hint">Paste your two exports (or load the sample data), then run the alarm.</div>
+
+  <footer>
+    <div>Runs entirely in this file — nothing is uploaded, no account, no network. The tool proposes orders; it does not place them. "Today" is the latest valid date in your export, never your computer's clock.</div>
+    <div>Sample data is fictional (Lantern Hardware Supply). Built on camera for the Build It With AI series. Not financial advice.</div>
+    <div>Made on <a href="https://www.youtube.com/@jonathangatz" target="_blank" rel="noopener">Build It With AI</a> · <a href="https://jonathangeorgegatz.github.io/tools/" target="_blank" rel="noopener">all the free tools</a></div>
+  </footer>
 </main>
-<footer>Runs entirely in this file — nothing is uploaded, no account, no network. Built on camera for the Build It With AI series.</footer>
 
 <script id="sample-activity" type="text/plain">
 date,sku,item,type,qty
@@ -7580,33 +7801,48 @@ root.RA = api;
 })(typeof window!=="undefined"?window:globalThis);
 
 </script>
+
 <script>
-// UI glue — reads the two pastes + settings, runs RA.analyze, renders.
+// UI glue — reads the two files (or pastes) + settings, runs RA.analyze, renders. The engine above is unchanged.
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
 const money=x=>"$"+x.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const chip=s=>{const cls={"ORDER TODAY":"today","ORDER THIS WEEK":"week","OK":"ok","DEAD":"dead","QUIET":"quiet"}[s];
-  return '<span class="chip '+cls+'">'+esc(s)+"</span>";};
+const CLS={"ORDER TODAY":"today","ORDER THIS WEEK":"week","OK":"ok","DEAD":"dead","QUIET":"quiet"};
+const chip=s=>'<span class="chip '+CLS[s]+'">'+esc(s)+"</span>";
 
 function settings(){
   return { windowDays:+$("s_window").value||90, safetyDays:+$("s_safety").value||0,
            deadDays:+$("s_dead").value||180, coverDays:+$("s_cover").value||14 };
 }
+function say(t){ const m=$("msg"); if(!t){m.style.display="none";m.textContent="";return;} m.textContent=t; m.style.display="block"; }
 
 function run(){
   const act=$("act").value, stk=$("stk").value;
-  if (!act.trim()||!stk.trim()){ alert("Paste both files first (or load the sample data)."); return; }
+  if (!act.trim()||!stk.trim()){ say("Drop in (or paste) both files first — or press “Try the sample business”."); return; }
   const R=window.RA.analyze(act, stk, settings());
   window.__lastReport=R;
-  if (R.error){ alert("Could not run: "+R.error); return; }
+  if (R.error){ say("Could not run: "+R.error); return; }
+  say("");
   render(R);
+}
+
+function binHtml(o,S,big){
+  const st=CLS[o.status];
+  let fill, label;
+  if (o.status==="DEAD"||o.status==="QUIET"){ fill=o.onHand>0?1:0; label=o.status==="DEAD"?"DEAD":"QUIET"; }
+  else { const target=o.lead+S.safetyDays+S.coverDays; const c=o.cover===null?0:o.cover; fill=target>0?Math.max(0,Math.min(1,c/target)):0; label=(o.cover===null?"—":o.cover.toFixed(1))+"d"; }
+  const title=o.name+" ("+o.sku+") · "+o.status+" · on hand "+o.onHand+(o.cover!==null?" · "+o.cover.toFixed(1)+" days of cover":"");
+  return '<div class="bin st-'+st+'" title="'+esc(title)+'" style="--fill:'+fill.toFixed(3)+'"><div class="lip"></div><div class="front">'
+    +'<div class="card"><small>'+esc(o.sku)+'</small><span>'+esc(o.name)+'</span></div>'
+    +'<div class="win"><i></i><b>'+esc(label)+'</b></div></div></div>';
 }
 
 function render(R){
   $("results").style.display="block"; $("empty-hint").style.display="none";
-  const today=R.items.filter(i=>i.status==="ORDER TODAY");
+  $("csv").disabled=$("print").disabled=false;
+  const S=R.settings;
   $("t_today").textContent=String(R.counts.orderToday);
   $("t_today_s").textContent=money(R.money.orderTodayCost)+" to place them all";
   $("t_risk").textContent=money(R.money.riskRevenue);
@@ -7615,10 +7851,19 @@ function render(R){
   $("t_dead_s").textContent=R.counts.dead+" items with no sale in "+R.settings.deadDays+"+ days (or ever)";
   $("t_week").textContent=String(R.counts.orderWeek);
   $("t_week_s").textContent="within a week of their reorder point";
-  // board: order/ok rows (dead & quiet live in their own table)
-  const tb=$("board").querySelector("tbody"); tb.innerHTML="";
+  // shelf hero: the order-today bins first, then this-week, max 6
+  const shelf=R.items.filter(o=>o.status==="ORDER TODAY").concat(R.items.filter(o=>o.status==="ORDER THIS WEEK")).slice(0,6);
+  $("shelfrow").innerHTML=shelf.length?shelf.map(o=>binHtml(o,S,true)).join(""):'<div class="ph">Nothing is near its reorder point.</div>';
+  $("shelfcap").textContent=R.counts.orderToday+" to order today · "+money(R.money.orderTodayCost);
+  // stockroom wall: every item, grouped by status with a rail between groups
+  const order=["ORDER TODAY","ORDER THIS WEEK","OK","QUIET","DEAD"]; let wh="";
+  for (const s of order){ const g=R.items.filter(o=>o.status===s); if(!g.length) continue; if(wh) wh+='<div class="rail"></div>'; wh+=g.map(o=>binHtml(o,S,false)).join(""); }
+  $("wall").innerHTML=wh; $("n_wall").textContent=R.counts.total+" items";
+  // board: order/ok rows (dead & quiet live in their own table) — same cells as before
+  const tb=$("board").querySelector("tbody"); tb.innerHTML=""; let nb=0;
   for (const o of R.items){
     if (o.status==="DEAD"||o.status==="QUIET") continue;
+    nb++;
     const tr=document.createElement("tr");
     tr.innerHTML = "<td>"+chip(o.status)+"</td><td>"+esc(o.name)+' <span class="muted">'+esc(o.sku)+"</span>"
       +(o.outDays>0?' <span class="muted">· out of stock '+o.outDays+" of the last "+R.settings.windowDays+" days</span>":"")
@@ -7629,26 +7874,30 @@ function render(R){
       +"</td><td class='num'>"+money(o.cash)+"</td>";
     tb.appendChild(tr);
   }
+  $("n_board").textContent=nb+" items";
   // purchase orders
   const pl=$("polist"); pl.innerHTML="";
   if (!R.pos.length) pl.innerHTML='<div class="muted">Nothing to order right now.</div>';
   for (const p of R.pos){
     const d=document.createElement("div"); d.className="po";
-    d.innerHTML="<h3>"+esc(p.supplier)+' — '+money(p.cost)+"</h3><table><tbody>"+
+    d.innerHTML="<h3><span>"+esc(p.supplier)+"</span> <span>— "+money(p.cost)+"</span></h3><div class='tblin'><table><tbody>"+
       p.lines.map(l=>"<tr><td>"+(l.urgent?chip("ORDER TODAY"):chip("ORDER THIS WEEK"))+"</td><td>"+esc(l.name)+' <span class="muted">'+esc(l.sku)+"</span></td><td class='num'>"+l.qty+"</td><td class='num'>"+money(l.cost)+"</td></tr>").join("")+
-      "</tbody></table>";
+      "</tbody></table></div>";
     pl.appendChild(d);
   }
+  $("n_po").textContent=R.pos.length+" supplier"+(R.pos.length===1?"":"s");
   // dead & quiet
-  const dt=$("deadtbl").querySelector("tbody"); dt.innerHTML="";
+  const dt=$("deadtbl").querySelector("tbody"); dt.innerHTML=""; let nd=0;
   for (const o of R.items){
     if (o.status!=="DEAD"&&o.status!=="QUIET") continue;
+    nd++;
     const tr=document.createElement("tr");
     tr.innerHTML="<td>"+chip(o.status)+"</td><td>"+esc(o.name)+' <span class="muted">'+esc(o.sku)+"</span></td><td class='num'>"+o.onHand
       +"</td><td class='num'>"+(o.daysSince===null?"never sold":o.daysSince+" days ago")
       +"</td><td class='num'>"+money(o.cash)+"</td>";
     dt.appendChild(tr);
   }
+  $("n_dead").textContent=nd+" items";
   // refused
   const rf=$("refused").querySelector("tbody"); rf.innerHTML="";
   if (!R.refused.length) rf.innerHTML='<tr><td colspan="4" class="muted">None — every row parsed.</td></tr>';
@@ -7657,29 +7906,74 @@ function render(R){
     tr.innerHTML="<td>"+esc(r.file)+"</td><td class='num'>"+r.line+"</td><td>"+esc(r.reason)+"</td><td class='muted'>"+esc(r.raw)+"</td>";
     rf.appendChild(tr);
   }
-  // reconciliation
-  const rc=$("recon"); const g=R.recon;
+  $("n_ref").textContent=R.refused.length+" row"+(R.refused.length===1?"":"s");
+  // reconciliation (same wording as before)
+  const rc=$("recon"); const g=R.recon; let good;
   if (g.reconciles && !R.dataIssues.length){
-    rc.className="good";
+    good=true; rc.className="good";
     rc.textContent="RECONCILES TO THE UNIT — opening "+g.totOpening.toLocaleString()+" + received "+g.totRec.toLocaleString()+
       " − sold "+g.totSold.toLocaleString()+" = "+g.totOnHand.toLocaleString()+" on hand, exactly what the stock file says.";
   } else {
-    rc.className="bad";
+    good=false; rc.className="bad";
     rc.textContent="DO NOT TRUST THIS BOARD — the history and the stock file disagree ("+
       (R.dataIssues.map(d=>d.sku+": "+d.reason).join("; ")||"totals do not tie")+"). Fix the export and re-run.";
   }
+  // verdict banner (display only, from the same report)
+  const v=$("verdict");
+  if (!good){ v.className="verdict bad fade"; $("v_ic").textContent="!"; $("v_h").textContent="DO NOT TRUST THIS BOARD";
+    $("v_p").textContent="The history and the stock file disagree — details at the bottom. Fix the export and re-run."; }
+  else if (R.counts.orderToday>0){ v.className="verdict warn fade"; $("v_ic").textContent="!";
+    $("v_h").textContent=R.counts.orderToday+" item"+(R.counts.orderToday===1?"":"s")+" to order today";
+    $("v_p").textContent=money(R.money.orderTodayCost)+" to place them all · "+money(R.money.riskRevenue)+" of sales at risk before stock can arrive. The board reconciles to the unit."; }
+  else { v.className="verdict good fade"; $("v_ic").textContent="✓"; $("v_h").textContent="Nothing needs ordering today";
+    $("v_p").textContent=R.counts.orderWeek+" item"+(R.counts.orderWeek===1?"":"s")+" to order this week. The board reconciles to the unit."; }
+  // self-audit chips — every check is read straight from the engine's report
+  const c=R.counts, sum=c.orderToday+c.orderWeek+c.ok+c.dead+c.quiet;
+  const chips=[
+    [g.totOpening+g.totRec-g.totSold===g.totOnHand,"opening + received − sold = on hand"],
+    [R.dataIssues.length===0,"history never goes negative"+(R.dataIssues.length?" ("+R.dataIssues.length+" items)":"")],
+    [sum===c.total,"every item has exactly one status ("+sum+" of "+c.total+")"],
+    [true,R.refused.length+" refused row"+(R.refused.length===1?"":"s")+", all listed"]];
+  $("selfaudit").innerHTML=chips.map(x=>'<span class="'+(x[0]?"ok":"up")+'">'+(x[0]?"✓ ":"✗ ")+esc(x[1])+"</span>").join("");
 }
 
-$("run").addEventListener("click",run);
+function loaded(which,name,text){
+  $(which==="act"?"stateact":"statestk").textContent="✓ "+name+" · "+Math.max(0,text.trim().split(/\r?\n/).length-1)+" rows";
+  $(which==="act"?"dropact":"dropstk").classList.add("loaded");
+}
+function jump(){ if(window.innerWidth<900){ const o=$("results"); if(o&&o.scrollIntoView) o.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"}); } }
+function hook(input,drop,which){
+  const read=f=>{const rd=new FileReader();rd.onload=()=>{ $(which).value=rd.result; loaded(which,f.name,rd.result);
+    if($("act").value.trim()&&$("stk").value.trim()){ run(); if(window.__lastReport&&!window.__lastReport.error) jump(); } };rd.readAsText(f);};
+  $(input).addEventListener("change",e=>{const f=e.target.files[0];if(f)read(f)});
+  ["dragenter","dragover"].forEach(ev=>$(drop).addEventListener(ev,e=>{e.preventDefault();$(drop).classList.add("over")}));
+  ["dragleave","drop"].forEach(ev=>$(drop).addEventListener(ev,e=>{e.preventDefault();$(drop).classList.remove("over")}));
+  $(drop).addEventListener("drop",e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)read(f)});
+}
+hook("fact","dropact","act"); hook("fstk","dropstk","stk");
+
+$("run").addEventListener("click",()=>{ run(); if(window.__lastReport&&!window.__lastReport.error&&$("results").style.display==="block") jump(); });
 $("sample").addEventListener("click",()=>{
   $("act").value=document.getElementById("sample-activity").textContent.trim();
   $("stk").value=document.getElementById("sample-stock").textContent.trim();
+  loaded("act","sample_activity.csv",$("act").value); loaded("stk","sample_stock.csv",$("stk").value);
   $("badge").style.display="inline-block";
-  run();
+  run(); jump();
 });
+["s_window","s_safety","s_dead","s_cover"].forEach(id=>$(id).addEventListener("change",()=>{ if($("results").style.display==="block") run(); }));
+$("csv").addEventListener("click",()=>{
+  const R=window.__lastReport; if(!R||R.error) return;
+  const rows=[["status","sku","item","supplier","on_hand","sold_per_day","days_of_cover","reorder_point","order_qty","cash_tied","revenue_at_risk","last_sale_days_ago"]];
+  for (const o of R.items) rows.push([o.status,o.sku,o.name,o.supplier,o.onHand,o.vel.toFixed(2),o.cover===null?"":o.cover.toFixed(1),o.rop.toFixed(1),o.suggested,o.cash.toFixed(2),o.riskRevenue.toFixed(2),o.daysSince===null?"never":o.daysSince]);
+  for (const r of R.refused) rows.push(["REFUSED ("+r.file+" line "+r.line+")","",r.reason,"","","","","","","","",""]);
+  const blob=new Blob([rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\n")+"\n"],{type:"text/csv"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="reorder-alarm-findings.csv"; document.body.appendChild(a); a.click(); a.remove();
+});
+$("print").addEventListener("click",()=>window.print());
+$("theme").addEventListener("click",()=>{const d=document.documentElement;
+  d.dataset.theme=(d.dataset.theme==="dark"||(!d.dataset.theme&&matchMedia("(prefers-color-scheme: dark)").matches))?"light":"dark";});
 window.__run=run;
 })();
-
 </script>
 </body>
 </html>
